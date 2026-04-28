@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 네이버 검색광고 실시간 대시보드</title>
+    
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js" 
+            onerror="console.error('Chart.js 로딩 실패'); document.getElementById('chartError').style.display='block';"></script>
+    
+    <!-- Fallback Chart.js -->
+    <script>
+        window.addEventListener('load', function() {
+            if (typeof Chart === 'undefined') {
+                console.log('Chart.js fallback 로딩...');
+                var script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js';
+                script.onload = function() {
+                    console.log('Chart.js fallback 로딩 완료');
+                    if (typeof loadDashboardData === 'function') {
+                        loadDashboardData();
+                    }
+                };
+                document.head.appendChild(script);
+            }
+        });
+    </script>
+    
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    
+    <!-- DataTables -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    
+    <!-- Animate.css -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    
+    <style>
+        :root {
+            --naver-green: #03C75A;
+            --naver-blue: #4285F4;
+            --naver-red: #EA4335;
+            --naver-yellow: #FBBC04;
+            --dark-bg: #1a1a1a;
+            --card-bg: #2d2d2d;
+            --text-light: #e0e0e0;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+        }
+        
+        .dashboard-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 3px solid var(--naver-green);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+        
+        .stat-icon {
+            font-size: 2.5rem;
+            background: linear-gradient(45deg, var(--naver-green), var(--naver-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .chart-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            height: 450px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            flex: 1;
+            min-height: 300px;
+            max-height: 350px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .chart-wrapper canvas {
+            max-height: 350px !important;
+            max-width: 100% !important;
+        }
+        
+        .plotly-chart {
+            flex: 1;
+            min-height: 300px !important;
+            max-height: 350px !important;
+            width: 100% !important;
+        }
+        
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            border-bottom: 2px solid #f8f9fa;
+            padding-bottom: 10px;
+        }
+        
+        .loading-spinner {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 300px;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .progress-bar-animated {
+            background: linear-gradient(45deg, var(--naver-green), var(--naver-blue));
+        }
+        
+        .table-responsive {
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        
+        .table {
+            margin-bottom: 0;
+        }
+        
+        .table th {
+            background: linear-gradient(45deg, var(--naver-green), var(--naver-blue));
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 15px 10px;
+        }
+        
+        .badge-status {
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .status-eligible { background: linear-gradient(45deg, #28a745, #20c997); color: white; }
+        .status-paused { background: linear-gradient(45deg, #ffc107, #fd7e14); color: white; }
+        .status-removed { background: linear-gradient(45deg, #dc3545, #e83e8c); color: white; }
+        
+        .priority-high { border-left: 5px solid #dc3545; }
+        .priority-medium { border-left: 5px solid #ffc107; }
+        .priority-low { border-left: 5px solid #28a745; }
+        
+        .metric-card {
+            text-align: center;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+        
+        .metric-label {
+            font-size: 0.9rem;
+            color: #6c757d;
+            font-weight: 600;
+        }
+        
+        .tab-content {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 0 20px 20px 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .nav-tabs {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .nav-tabs .nav-link {
+            border: none;
+            background: rgba(255, 255, 255, 0.7);
+            color: #495057;
+            font-weight: 600;
+            margin-right: 5px;
+            border-radius: 20px 20px 0 0;
+            padding: 15px 25px;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-tabs .nav-link.active {
+            background: rgba(255, 255, 255, 0.95);
+            color: var(--naver-green);
+            font-weight: 700;
+        }
+        
+        .alert-custom {
+            border-radius: 15px;
+            border: none;
+            font-weight: 600;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .btn-custom {
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+            border: none;
+        }
+        
+        .btn-primary-custom {
+            background: linear-gradient(45deg, var(--naver-green), var(--naver-blue));
+            color: white;
+        }
+        
+        .btn-primary-custom:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+        
+        .optimization-suggestion {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .suggest-activate { background: linear-gradient(45deg, #28a745, #20c997); color: white; }
+        .suggest-optimize { background: linear-gradient(45deg, #ffc107, #fd7e14); color: white; }
+        .suggest-well { background: linear-gradient(45deg, #17a2b8, #6f42c1); color: white; }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .animate-on-load {
+            animation: fadeInUp 0.8s ease-out;
+        }
+        
+        @media (max-width: 768px) {
+            .stat-card {
+                margin-bottom: 20px;
+            }
+            
+            .chart-container {
+                padding: 15px;
+            }
+            
+            .metric-value {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Dashboard Header -->
+    <header class="dashboard-header py-4 sticky-top">
+        <div class="container-fluid">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h1 class="mb-0 fw-bold">
+                        <i class="fas fa-rocket text-success me-2"></i>
+                        네이버 검색광고 실시간 대시보드
+                    </h1>
+                    <p class="mb-0 text-muted">실제 수집 데이터 기반 완전한 분석 시스템</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <span class="badge bg-success fs-6 me-2">
+                        <i class="fas fa-database me-1"></i>
+                        실시간 연결
+                    </span>
+                    <small class="text-muted">
+                        <i class="fas fa-clock me-1"></i>
+                        최종 업데이트: <span id="lastUpdate"></span>
+                    </small>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Error Alert (hidden by default) -->
+    <div id="chartError" class="alert alert-warning alert-dismissible fade show d-none" role="alert">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        <strong>차트 라이브러리 로딩 중...</strong> 잠시만 기다려주세요.
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="container-fluid py-4">
+        <!-- Summary Statistics Cards -->
+        <div class="row mb-4 animate-on-load">
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-bullhorn"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-primary">{{ summary.total_campaigns }}</div>
+                            <div class="metric-label">총 캠페인</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-info">{{ summary.total_adgroups }}</div>
+                            <div class="metric-label">총 광고그룹</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-play-circle"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-success">{{ summary.active_campaigns }}</div>
+                            <div class="metric-label">활성 캠페인</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-warning">{{ summary.active_adgroups }}</div>
+                            <div class="metric-label">활성 광고그룹</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-eye"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-primary">{{ "%.1f"|format(summary.total_impressions/1000) }}K</div>
+                            <div class="metric-label">총 노출수</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-mouse-pointer"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-success">{{ summary.total_clicks }}</div>
+                            <div class="metric-label">총 클릭수</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-won-sign"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-danger">{{ "%.0f"|format(summary.total_cost/1000) }}K</div>
+                            <div class="metric-label">총 광고비</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                <div class="stat-card p-4 h-100">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-percentage"></i>
+                        </div>
+                        <div>
+                            <div class="metric-value text-info">{{ "%.2f"|format(summary.avg_ctr) }}%</div>
+                            <div class="metric-label">평균 CTR</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <ul class="nav nav-tabs mb-0" id="dashboardTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">
+                    <i class="fas fa-tachometer-alt me-2"></i>개요 분석
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="campaigns-tab" data-bs-toggle="tab" data-bs-target="#campaigns" type="button" role="tab">
+                    <i class="fas fa-bullhorn me-2"></i>캠페인 분석
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="adgroups-tab" data-bs-toggle="tab" data-bs-target="#adgroups" type="button" role="tab">
+                    <i class="fas fa-layer-group me-2"></i>광고그룹 분석
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="budget-tab" data-bs-toggle="tab" data-bs-target="#budget" type="button" role="tab">
+                    <i class="fas fa-dollar-sign me-2"></i>예산 최적화
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="performance-tab" data-bs-toggle="tab" data-bs-target="#performance" type="button" role="tab">
+                    <i class="fas fa-chart-area me-2"></i>성과 잠재력
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="stats-tab" data-bs-toggle="tab" data-bs-target="#stats" type="button" role="tab">
+                    <i class="fas fa-chart-line me-2"></i>실제 성과
+                </button>
+            </li>
+        </ul>
+
+        <!-- Tab Content -->
+        <div class="tab-content" id="dashboardTabContent">
+            <!-- Overview Tab -->
+            <div class="tab-pane fade show active" id="overview" role="tabpanel">
+                <div class="row">
+                    <!-- Status Distribution Chart -->
+                    <div class="col-lg-6 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-pie text-primary"></i>
+                                상태 분포 현황
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Campaign Type Analysis -->
+                    <div class="col-lg-6 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-bar text-success"></i>
+                                캠페인 타입별 분석
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="campaignTypeChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Campaign Hierarchy Sunburst -->
+                    <div class="col-12 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-sitemap text-info"></i>
+                                캠페인 계층 구조 (Interactive Sunburst)
+                            </div>
+                            <div id="hierarchyChart" class="plotly-chart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Campaigns Tab -->
+            <div class="tab-pane fade" id="campaigns" role="tabpanel">
+                <div class="row">
+                    <!-- Campaign Overview Chart -->
+                    <div class="col-12 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-bullhorn text-primary"></i>
+                                캠페인 성과 개요 (Top 20)
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="campaignOverviewChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Campaign Details Table -->
+                    <div class="col-12">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-table text-success"></i>
+                                캠페인 상세 정보
+                            </div>
+                            <div class="table-responsive">
+                                <table id="campaignTable" class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>캠페인명</th>
+                                            <th>타입</th>
+                                            <th>상태</th>
+                                            <th>일일예산</th>
+                                            <th>광고그룹수</th>
+                                            <th>활성율</th>
+                                            <th>관리복잡도</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="campaignTableBody">
+                                        <!-- 데이터가 여기에 로드됩니다 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Adgroups Tab -->
+            <div class="tab-pane fade" id="adgroups" role="tabpanel">
+                <div class="row">
+                    <!-- Adgroup Bid Distribution -->
+                    <div class="col-lg-6 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-area text-warning"></i>
+                                입찰가 분포
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="bidDistributionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Channel Strategy -->
+                    <div class="col-lg-6 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-mobile-alt text-info"></i>
+                                채널 전략 분석
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="channelStrategyChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Network Focus Heatmap -->
+                    <div class="col-12 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-th text-danger"></i>
+                                네트워크 포커스 히트맵
+                            </div>
+                            <div id="networkFocusHeatmap" class="plotly-chart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Budget Tab -->
+            <div class="tab-pane fade" id="budget" role="tabpanel">
+                <div class="row">
+                    <!-- Budget Utilization -->
+                    <div class="col-lg-8 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-line text-success"></i>
+                                예산 활용률 분석
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="budgetUtilizationChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Budget Tier Distribution -->
+                    <div class="col-lg-4 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-layer-group text-primary"></i>
+                                예산 등급 분포
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="budgetTierChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Optimization Suggestions -->
+                    <div class="col-12">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-lightbulb text-warning"></i>
+                                최적화 권장사항
+                            </div>
+                            <div id="optimizationSuggestions">
+                                <!-- 권장사항이 여기에 로드됩니다 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance Tab -->
+            <div class="tab-pane fade" id="performance" role="tabpanel">
+                <div class="row">
+                    <!-- Performance Potential Scatter -->
+                    <div class="col-lg-8 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-area text-success"></i>
+                                성과 잠재력 스코어 분석
+                            </div>
+                            <div id="performanceScatterPlot" class="plotly-chart"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Priority Distribution -->
+                    <div class="col-lg-4 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-exclamation-triangle text-danger"></i>
+                                우선순위 분포
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="priorityChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Performance Table -->
+                    <div class="col-12">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-table text-info"></i>
+                                성과 잠재력 상세 분석
+                            </div>
+                            <div class="table-responsive">
+                                <table id="performanceTable" class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>캠페인명</th>
+                                            <th>잠재력 스코어</th>
+                                            <th>활성 광고그룹</th>
+                                            <th>평균 입찰가</th>
+                                            <th>권장사항</th>
+                                            <th>우선순위</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="performanceTableBody">
+                                        <!-- 데이터가 여기에 로드됩니다 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Tab (NEW) -->
+            <div class="tab-pane fade" id="stats" role="tabpanel">
+                <div class="row">
+                    <!-- Daily Performance Trend -->
+                    <div class="col-12 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-line text-primary"></i>
+                                일별 성과 트렌드 (최근 7일)
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="dailyPerformanceTrendChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- CTR Distribution -->
+                    <div class="col-lg-6 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-chart-pie text-success"></i>
+                                CTR 분포 분석
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="ctrDistributionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Bid vs Performance Analysis -->
+                    <div class="col-lg-6 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-coins text-warning"></i>
+                                입찰가 vs 성과 분석
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="bidVsPerformanceChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Keyword Performance Scatter Plot -->
+                    <div class="col-lg-8 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-search text-info"></i>
+                                키워드 성과 분석 (Top 50)
+                            </div>
+                            <div id="keywordPerformanceScatter" class="plotly-chart"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Time-based Performance -->
+                    <div class="col-lg-4 mb-4">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-calendar-alt text-danger"></i>
+                                요일별 성과
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="dayOfWeekChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- Keyword Performance Table -->
+                    <div class="col-12">
+                        <div class="chart-container">
+                            <div class="chart-title">
+                                <i class="fas fa-table text-secondary"></i>
+                                키워드 성과 상세 (Top 100)
+                            </div>
+                            <div class="table-responsive">
+                                <table id="keywordPerformanceTable" class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>키워드</th>
+                                            <th>매치타입</th>
+                                            <th>입찰가</th>
+                                            <th>노출수</th>
+                                            <th>클릭수</th>
+                                            <th>비용</th>
+                                            <th>CTR</th>
+                                            <th>CPC</th>
+                                            <th>평균 순위</th>
+                                            <th>입찰효율성</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="keywordPerformanceTableBody">
+                                        <!-- 데이터가 여기에 로드됩니다 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5.3 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // 전역 변수
+        let dashboardData = {
+            campaignOverview: [],
+            adgroupAnalysis: [],
+            campaignHierarchy: [],
+            budgetOptimization: [],
+            statusDistribution: [],
+            campaignTypeAnalysis: [],
+            performancePotential: [],
+            dailyPerformanceTrend: [],
+            keywordPerformance: [],
+            performanceDistribution: [],
+            costEfficiencyAnalysis: [],
+            timeBasedPerformance: [],
+            bidVsPerformanceAnalysis: []
+        };
+
+        // 현재 시간 업데이트
+        function updateLastUpdateTime() {
+            const now = new Date();
+            document.getElementById('lastUpdate').textContent = now.toLocaleString('ko-KR');
+        }
+
+        // 로딩 스피너 표시
+        function showLoading(containerId) {
+            const container = document.getElementById(containerId);
+            if (container) {
+                container.innerHTML = `
+                    <div class="loading-spinner">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">로딩 중...</span>
+                        </div>
+                        <p class="text-muted">데이터를 불러오는 중입니다...</p>
+                    </div>
+                `;
+            }
+        }
+
+        // API 데이터 로드
+        async function loadDashboardData() {
+            try {
+                console.log('대시보드 데이터 로딩 시작...');
+                
+                const endpoints = [
+                    'campaign-overview',
+                    'adgroup-analysis', 
+                    'campaign-hierarchy',
+                    'budget-optimization',
+                    'status-distribution',
+                    'campaign-type-analysis',
+                    'performance-potential',
+                    'daily-performance-trend',
+                    'keyword-performance',
+                    'performance-distribution',
+                    'cost-efficiency-analysis',
+                    'time-based-performance',
+                    'bid-vs-performance-analysis'
+                ];
+
+                const promises = endpoints.map(endpoint => 
+                    fetch(`/api/${endpoint}`)
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error(`HTTP error! status: ${response.status}`);
+                            }
+                            return response.json();
+                        })
+                        .catch(error => {
+                            console.error(`Error loading ${endpoint}:`, error);
+                            return [];
+                        })
+                );
+
+                const results = await Promise.all(promises);
+                
+                // 데이터 저장
+                dashboardData.campaignOverview = results[0] || [];
+                dashboardData.adgroupAnalysis = results[1] || [];
+                dashboardData.campaignHierarchy = results[2] || [];
+                dashboardData.budgetOptimization = results[3] || [];
+                dashboardData.statusDistribution = results[4] || [];
+                dashboardData.campaignTypeAnalysis = results[5] || [];
+                dashboardData.performancePotential = results[6] || [];
+                dashboardData.dailyPerformanceTrend = results[7] || [];
+                dashboardData.keywordPerformance = results[8] || [];
+                dashboardData.performanceDistribution = results[9] || [];
+                dashboardData.costEfficiencyAnalysis = results[10] || [];
+                dashboardData.timeBasedPerformance = results[11] || [];
+                dashboardData.bidVsPerformanceAnalysis = results[12] || [];
+
+                console.log('데이터 로딩 완료:', dashboardData);
+                
+                // 차트 초기화
+                initializeCharts();
+                updateLastUpdateTime();
+                
+            } catch (error) {
+                console.error('데이터 로딩 실패:', error);
+                showError('데이터 로딩에 실패했습니다: ' + error.message);
+            }
+        }
+
+        // 에러 표시
+        function showError(message) {
+            const errorHtml = `
+                <div class="alert alert-danger alert-custom" role="alert">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>오류:</strong> ${message}
+                </div>
+            `;
+            document.body.insertAdjacentHTML('afterbegin', errorHtml);
+        }
+
+        // Chart.js 기본 설정 (v3 호환)
+        Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+        Chart.defaults.color = '#495057';
+        Chart.defaults.responsive = true;
+        Chart.defaults.maintainAspectRatio = false;
+
+        // 차트 초기화
+        function initializeCharts() {
+            console.log('차트 초기화 시작...');
+            
+            // 상태 분포 차트
+            createStatusChart();
+            
+            // 캠페인 타입 차트  
+            createCampaignTypeChart();
+            
+            // 계층 구조 차트
+            createHierarchyChart();
+            
+            // 캠페인 개요 차트
+            createCampaignOverviewChart();
+            
+            // 입찰가 분포 차트
+            createBidDistributionChart();
+            
+            // 채널 전략 차트
+            createChannelStrategyChart();
+            
+            // 네트워크 포커스 히트맵
+            createNetworkFocusHeatmap();
+            
+            // 예산 활용률 차트
+            createBudgetUtilizationChart();
+            
+            // 예산 등급 차트
+            createBudgetTierChart();
+            
+            // 성과 잠재력 산점도
+            createPerformanceScatterPlot();
+            
+            // 우선순위 차트
+            createPriorityChart();
+            
+            // 새로운 성과 차트들
+            createDailyPerformanceTrendChart();
+            createCtrDistributionChart();
+            createBidVsPerformanceChart();
+            createKeywordPerformanceScatter();
+            createDayOfWeekChart();
+            
+            // 테이블 초기화
+            initializeTables();
+            
+            // 최적화 권장사항
+            displayOptimizationSuggestions();
+        }
+
+        // 상태 분포 차트
+        function createStatusChart() {
+            const ctx = document.getElementById('statusChart');
+            if (!ctx) return;
+
+            const data = dashboardData.statusDistribution;
+            const campaignData = data.filter(d => d.entity_type === 'CAMPAIGN');
+            const adgroupData = data.filter(d => d.entity_type === 'ADGROUP');
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['활성 캠페인', '비활성 캠페인', '활성 광고그룹', '비활성 광고그룹'],
+                    datasets: [{
+                        data: [
+                            campaignData.find(d => d.status === 'ELIGIBLE')?.count || 0,
+                            campaignData.find(d => d.status === 'PAUSED')?.count || 0,
+                            adgroupData.find(d => d.status === 'ELIGIBLE')?.count || 0,
+                            adgroupData.find(d => d.status === 'PAUSED')?.count || 0
+                        ],
+                        backgroundColor: [
+                            '#28a745',
+                            '#ffc107', 
+                            '#17a2b8',
+                            '#dc3545'
+                        ],
+                        borderWidth: 3,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    aspectRatio: 1.5,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                usePointStyle: true,
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 캠페인 타입 차트
+        function createCampaignTypeChart() {
+            const ctx = document.getElementById('campaignTypeChart');
+            if (!ctx) return;
+
+            const data = dashboardData.campaignTypeAnalysis;
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.campaign_type || '기타'),
+                    datasets: [{
+                        label: '캠페인 수',
+                        data: data.map(d => d.campaign_count || 0),
+                        backgroundColor: 'rgba(40, 167, 69, 0.8)',
+                        borderColor: 'rgba(40, 167, 69, 1)',
+                        borderWidth: 2
+                    }, {
+                        label: '총 예산',
+                        data: data.map(d => (d.total_budget || 0) / 1000),
+                        backgroundColor: 'rgba(23, 162, 184, 0.8)',
+                        borderColor: 'rgba(23, 162, 184, 1)',
+                        borderWidth: 2,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    aspectRatio: 2,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                padding: 10,
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '캠페인 수'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: '예산 (천원)'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    }
+                }
+            });
+        }
+
+        // 계층 구조 선버스트 차트 (Plotly)
+        function createHierarchyChart() {
+            const container = document.getElementById('hierarchyChart');
+            if (!container) return;
+
+            const data = dashboardData.campaignHierarchy;
+            
+            const plotData = [{
+                type: "sunburst",
+                labels: ["총계", ...data.map(d => d.campaign_type), ...data.map(d => `${d.campaign_type}_${d.campaign_status}`)],
+                parents: ["", ...data.map(d => "총계"), ...data.map(d => d.campaign_type)],
+                values: [
+                    data.reduce((sum, d) => sum + (d.campaign_count || 0), 0),
+                    ...data.map(d => d.campaign_count || 0),
+                    ...data.map(d => d.campaign_count || 0)
+                ],
+                branchvalues: "total",
+                hovertemplate: '<b>%{label}</b><br>값: %{value}<br>비율: %{percentParent}<extra></extra>',
+                maxdepth: 3,
+                insidetextorientation: 'radial'
+            }];
+
+            const layout = {
+                margin: {l: 50, r: 50, t: 50, b: 50},
+                font: {size: 12},
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                height: 350,
+                autosize: true
+            };
+
+            const config = {
+                responsive: true,
+                displayModeBar: false
+            };
+
+            Plotly.newPlot(container, plotData, layout, config);
+        }
+
+        // 캠페인 개요 차트
+        function createCampaignOverviewChart() {
+            const ctx = document.getElementById('campaignOverviewChart');
+            if (!ctx) return;
+
+            const data = dashboardData.campaignOverview.slice(0, 20);
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.campaign_name ? d.campaign_name.substring(0, 20) + '...' : '알 수 없음'),
+                    datasets: [{
+                        label: '총 광고그룹',
+                        data: data.map(d => d.total_adgroups || 0),
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        tension: 0.4,
+                        yAxisID: 'y'
+                    }, {
+                        label: '활성율 (%)',
+                        data: data.map(d => d.adgroup_active_rate || 0),
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        tension: 0.4,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            display: true,
+                            ticks: {
+                                maxRotation: 45
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: '광고그룹 수'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: '활성율 (%)'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 입찰가 분포 차트
+        function createBidDistributionChart() {
+            const ctx = document.getElementById('bidDistributionChart');
+            if (!ctx) return;
+
+            const data = dashboardData.adgroupAnalysis;
+            const bidData = data.map(d => d.bid_amt || 0).filter(bid => bid > 0);
+            
+            // 히스토그램 생성을 위한 구간 설정
+            const bins = [0, 100, 300, 500, 1000, 2000, 5000, 10000];
+            const binCounts = new Array(bins.length - 1).fill(0);
+            
+            bidData.forEach(bid => {
+                for (let i = 0; i < bins.length - 1; i++) {
+                    if (bid >= bins[i] && bid < bins[i + 1]) {
+                        binCounts[i]++;
+                        break;
+                    }
+                }
+            });
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: bins.slice(0, -1).map((bin, i) => `${bin}-${bins[i + 1]}`),
+                    datasets: [{
+                        label: '광고그룹 수',
+                        data: binCounts,
+                        backgroundColor: 'rgba(255, 193, 7, 0.8)',
+                        borderColor: 'rgba(255, 193, 7, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '광고그룹 수'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '입찰가 구간 (원)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 채널 전략 차트
+        function createChannelStrategyChart() {
+            const ctx = document.getElementById('channelStrategyChart');
+            if (!ctx) return;
+
+            const data = dashboardData.adgroupAnalysis;
+            const channelStrategies = {};
+            
+            data.forEach(d => {
+                const strategy = d.channel_strategy || 'N/A';
+                channelStrategies[strategy] = (channelStrategies[strategy] || 0) + 1;
+            });
+
+            new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(channelStrategies),
+                    datasets: [{
+                        data: Object.values(channelStrategies),
+                        backgroundColor: [
+                            '#FF6384',
+                            '#36A2EB', 
+                            '#FFCE56',
+                            '#4BC0C0',
+                            '#9966FF'
+                        ],
+                        borderWidth: 3,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 네트워크 포커스 히트맵 (Plotly)
+        function createNetworkFocusHeatmap() {
+            const container = document.getElementById('networkFocusHeatmap');
+            if (!container) return;
+
+            const data = dashboardData.adgroupAnalysis.slice(0, 50); // 상위 50개만
+            
+            const plotData = [{
+                z: data.map(d => [d.mobile_network_bid_weight || 100, d.pc_network_bid_weight || 100]),
+                x: ['모바일 가중치', 'PC 가중치'],
+                y: data.map(d => d.adgroup_name ? d.adgroup_name.substring(0, 30) : '알 수 없음'),
+                type: 'heatmap',
+                colorscale: 'Viridis',
+                showscale: true,
+                hoverongaps: false
+            }];
+
+            const layout = {
+                title: '',
+                xaxis: { title: '네트워크 타입' },
+                yaxis: { title: '광고그룹', tickfont: { size: 10 } },
+                margin: { l: 200, r: 50, t: 50, b: 100 },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                height: 350,
+                autosize: true
+            };
+
+            const config = {
+                responsive: true,
+                displayModeBar: false
+            };
+
+            Plotly.newPlot(container, plotData, layout, config);
+        }
+
+        // 예산 활용률 차트
+        function createBudgetUtilizationChart() {
+            const ctx = document.getElementById('budgetUtilizationChart');
+            if (!ctx) return;
+
+            const data = dashboardData.budgetOptimization.slice(0, 20);
+            
+            new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: '예산 활용률',
+                        data: data.map(d => ({
+                            x: d.campaign_budget || 0,
+                            y: d.budget_utilization_rate || 0
+                        })),
+                        backgroundColor: 'rgba(40, 167, 69, 0.6)',
+                        borderColor: 'rgba(40, 167, 69, 1)',
+                        borderWidth: 2,
+                        pointRadius: 8,
+                        pointHoverRadius: 12
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: '캠페인 예산 (원)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: '활용률 (%)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 예산 등급 차트
+        function createBudgetTierChart() {
+            const ctx = document.getElementById('budgetTierChart');
+            if (!ctx) return;
+
+            const data = dashboardData.budgetOptimization;
+            const tiers = {};
+            
+            data.forEach(d => {
+                const tier = d.budget_tier || 'N/A';
+                tiers[tier] = (tiers[tier] || 0) + 1;
+            });
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(tiers),
+                    datasets: [{
+                        data: Object.values(tiers),
+                        backgroundColor: [
+                            '#dc3545',
+                            '#ffc107',
+                            '#28a745', 
+                            '#6c757d'
+                        ],
+                        borderWidth: 3,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 성과 잠재력 산점도 (Plotly)
+        function createPerformanceScatterPlot() {
+            const container = document.getElementById('performanceScatterPlot');
+            if (!container) return;
+
+            const data = dashboardData.performancePotential;
+            
+            const plotData = [{
+                x: data.map(d => d.active_adgroups || 0),
+                y: data.map(d => d.potential_score || 0),
+                text: data.map(d => d.campaign_name || '알 수 없음'),
+                mode: 'markers',
+                marker: {
+                    size: data.map(d => Math.sqrt((d.avg_bid || 0) / 10)),
+                    color: data.map(d => d.potential_score || 0),
+                    colorscale: 'Viridis',
+                    showscale: true,
+                    colorbar: {
+                        title: "잠재력 스코어"
+                    }
+                },
+                type: 'scatter'
+            }];
+
+            const layout = {
+                title: '',
+                xaxis: { title: '활성 광고그룹 수' },
+                yaxis: { title: '잠재력 스코어' },
+                hovermode: 'closest',
+                margin: { l: 60, r: 60, t: 50, b: 60 },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                height: 350,
+                autosize: true
+            };
+
+            const config = {
+                responsive: true,
+                displayModeBar: false
+            };
+
+            Plotly.newPlot(container, plotData, layout, config);
+        }
+
+        // 우선순위 차트
+        function createPriorityChart() {
+            const ctx = document.getElementById('priorityChart');
+            if (!ctx) return;
+
+            const data = dashboardData.performancePotential;
+            const priorities = {};
+            
+            data.forEach(d => {
+                const priority = d.optimization_priority || 'N/A';
+                priorities[priority] = (priorities[priority] || 0) + 1;
+            });
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(priorities),
+                    datasets: [{
+                        data: Object.values(priorities),
+                        backgroundColor: [
+                            '#dc3545',  // HIGH
+                            '#ffc107',  // MEDIUM  
+                            '#28a745'   // LOW
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // === 새로운 성과 분석 차트들 ===
+        
+        // 일별 성과 트렌드 차트
+        function createDailyPerformanceTrendChart() {
+            const ctx = document.getElementById('dailyPerformanceTrendChart');
+            if (!ctx) return;
+
+            const data = dashboardData.dailyPerformanceTrend;
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.date_str),
+                    datasets: [{
+                        label: '노출수',
+                        data: data.map(d => d.daily_impressions || 0),
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                        yAxisID: 'y',
+                        tension: 0.4
+                    }, {
+                        label: '클릭수',
+                        data: data.map(d => d.daily_clicks || 0),
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                        yAxisID: 'y1',
+                        tension: 0.4
+                    }, {
+                        label: '비용',
+                        data: data.map(d => (d.daily_cost || 0) / 1000),
+                        borderColor: 'rgba(255, 206, 86, 1)',
+                        backgroundColor: 'rgba(255, 206, 86, 0.1)',
+                        yAxisID: 'y1',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    aspectRatio: 2.5,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: '날짜'
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: '노출수'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: '클릭수 / 비용(천원)'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // CTR 분포 차트
+        function createCtrDistributionChart() {
+            const ctx = document.getElementById('ctrDistributionChart');
+            if (!ctx) return;
+
+            const data = dashboardData.performanceDistribution;
+            
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: data.map(d => d.ctr_range),
+                    datasets: [{
+                        data: data.map(d => d.keyword_count || 0),
+                        backgroundColor: [
+                            '#FF6384',
+                            '#36A2EB',
+                            '#FFCE56',
+                            '#4BC0C0',
+                            '#9966FF'
+                        ],
+                        borderWidth: 3,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                usePointStyle: true,
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                    return `${context.label}: ${context.parsed}개 (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 입찰가 vs 성과 차트
+        function createBidVsPerformanceChart() {
+            const ctx = document.getElementById('bidVsPerformanceChart');
+            if (!ctx) return;
+
+            const data = dashboardData.bidVsPerformanceAnalysis;
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.bid_range),
+                    datasets: [{
+                        label: '키워드 수',
+                        data: data.map(d => d.keyword_count || 0),
+                        backgroundColor: 'rgba(255, 159, 64, 0.8)',
+                        borderColor: 'rgba(255, 159, 64, 1)',
+                        borderWidth: 2,
+                        yAxisID: 'y'
+                    }, {
+                        label: 'CPC/입찰가 비율 (%)',
+                        data: data.map(d => d.avg_cpc_bid_ratio || 0),
+                        type: 'line',
+                        borderColor: 'rgba(220, 53, 69, 1)',
+                        backgroundColor: 'rgba(220, 53, 69, 0.2)',
+                        yAxisID: 'y1',
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }, {
+                        label: '평균 CTR (%)',
+                        data: data.map(d => (d.avg_ctr || 0) * 100),
+                        type: 'line',
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        yAxisID: 'y1',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: function(context) {
+                                    if (context.dataset.label === 'CPC/입찰가 비율 (%)') {
+                                        return context.parsed.y < 100 ? '입찰가보다 저렴' : '입찰가보다 비쌈';
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: '입찰가 구간'
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '키워드 수'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: '비율 (%)'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 키워드 성과 산점도 (Plotly)
+        function createKeywordPerformanceScatter() {
+            const container = document.getElementById('keywordPerformanceScatter');
+            if (!container) return;
+
+            const data = dashboardData.keywordPerformance.slice(0, 50);
+            
+            const plotData = [{
+                x: data.map(d => d.total_impressions || 0),
+                y: data.map(d => d.total_clicks || 0),
+                text: data.map(d => `키워드: ${d.keyword_text || 'Unknown'}<br>입찰가: ${(d.bid_amt || 0).toLocaleString()}원<br>비용: ${(d.total_cost || 0).toLocaleString()}원<br>CPC: ${(d.avg_cpc || 0).toFixed(0)}원<br>입찰효율: ${(d.bid_efficiency_ratio || 0).toFixed(1)}%`),
+                mode: 'markers',
+                marker: {
+                    size: data.map(d => Math.min(25, Math.max(8, Math.sqrt((d.bid_amt || 0) / 50)))),
+                    color: data.map(d => d.bid_efficiency_ratio || 0),
+                    colorscale: 'RdYlGn_r',
+                    showscale: true,
+                    colorbar: {
+                        title: "입찰효율성 (%)<br>(낮을수록 효율적)"
+                    },
+                    line: {
+                        width: 1,
+                        color: 'white'
+                    },
+                    opacity: 0.8
+                },
+                type: 'scatter',
+                hovertemplate: '%{text}<extra></extra>'
+            }];
+
+            const layout = {
+                title: '',
+                xaxis: { 
+                    title: '총 노출수',
+                    type: 'log'
+                },
+                yaxis: { 
+                    title: '총 클릭수'
+                },
+                hovermode: 'closest',
+                margin: { l: 60, r: 60, t: 50, b: 60 },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                height: 350,
+                autosize: true
+            };
+
+            const config = {
+                responsive: true,
+                displayModeBar: false
+            };
+
+            Plotly.newPlot(container, plotData, layout, config);
+        }
+
+        // 요일별 성과 차트
+        function createDayOfWeekChart() {
+            const ctx = document.getElementById('dayOfWeekChart');
+            if (!ctx) return;
+
+            const data = dashboardData.timeBasedPerformance;
+            
+            // 요일별 데이터 집계
+            const dayMap = {};
+            data.forEach(d => {
+                const day = d.day_of_week || 'Unknown';
+                if (!dayMap[day]) {
+                    dayMap[day] = { impressions: 0, clicks: 0, cost: 0 };
+                }
+                dayMap[day].impressions += d.impressions || 0;
+                dayMap[day].clicks += d.clicks || 0;
+                dayMap[day].cost += d.cost || 0;
+            });
+
+            const days = Object.keys(dayMap);
+            const impressions = days.map(day => dayMap[day].impressions);
+            const costs = days.map(day => dayMap[day].cost / 1000);
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        label: '비용 (천원)',
+                        data: costs,
+                        backgroundColor: 'rgba(153, 102, 255, 0.8)',
+                        borderColor: 'rgba(153, 102, 255, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '비용 (천원)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 테이블 초기화
+        function initializeTables() {
+            // 캠페인 테이블
+            const campaignTableBody = document.getElementById('campaignTableBody');
+            if (campaignTableBody) {
+                campaignTableBody.innerHTML = '';
+                dashboardData.campaignOverview.forEach(campaign => {
+                    const row = `
+                        <tr>
+                            <td>${campaign.campaign_name || 'N/A'}</td>
+                            <td><span class="badge bg-primary">${campaign.campaign_type || 'N/A'}</span></td>
+                            <td><span class="badge status-${campaign.campaign_status?.toLowerCase() || 'unknown'}">${campaign.campaign_status || 'N/A'}</span></td>
+                            <td>${(campaign.daily_budget || 0).toLocaleString()}원</td>
+                            <td>${campaign.total_adgroups || 0}</td>
+                            <td>${(campaign.adgroup_active_rate || 0).toFixed(1)}%</td>
+                            <td><span class="badge bg-${getComplexityColor(campaign.management_complexity)}">${campaign.management_complexity || 'N/A'}</span></td>
+                        </tr>
+                    `;
+                    campaignTableBody.innerHTML += row;
+                });
+
+                // DataTable 초기화
+                if ($.fn.DataTable) {
+                    $('#campaignTable').DataTable({
+                        responsive: true,
+                        pageLength: 10,
+                        order: [[4, 'desc']], // 광고그룹수로 정렬
+                        language: {
+                            url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/ko.json'
+                        }
+                    });
+                }
+            }
+
+            // 성과 테이블
+            const performanceTableBody = document.getElementById('performanceTableBody');
+            if (performanceTableBody) {
+                performanceTableBody.innerHTML = '';
+                dashboardData.performancePotential.forEach(perf => {
+                    const row = `
+                        <tr class="priority-${perf.optimization_priority?.toLowerCase() || 'low'}">
+                            <td>${perf.campaign_name || 'N/A'}</td>
+                            <td><strong>${perf.potential_score || 0}</strong></td>
+                            <td>${perf.active_adgroups || 0}</td>
+                            <td>${(perf.avg_bid || 0).toLocaleString()}원</td>
+                            <td><span class="optimization-suggestion suggest-${getSuggestionClass(perf.primary_recommendation)}">${perf.primary_recommendation || 'N/A'}</span></td>
+                            <td><span class="badge bg-${getPriorityColor(perf.optimization_priority)}">${perf.optimization_priority || 'N/A'}</span></td>
+                        </tr>
+                    `;
+                    performanceTableBody.innerHTML += row;
+                });
+
+                // DataTable 초기화
+                if ($.fn.DataTable) {
+                    $('#performanceTable').DataTable({
+                        responsive: true,
+                        pageLength: 10,
+                        order: [[1, 'desc']], // 잠재력 스코어로 정렬
+                        language: {
+                            url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/ko.json'
+                        }
+                    });
+                }
+            }
+
+            // 키워드 성과 테이블 (TOP 100)
+            const keywordTableBody = document.getElementById('keywordPerformanceTableBody');
+            if (keywordTableBody) {
+                keywordTableBody.innerHTML = '';
+                dashboardData.keywordPerformance.slice(0, 100).forEach(keyword => {
+                    const bidEfficiency = keyword.bid_efficiency_ratio || 0;
+                    const efficiencyClass = bidEfficiency < 50 ? 'text-success' : bidEfficiency < 80 ? 'text-warning' : 'text-danger';
+                    
+                    const row = `
+                        <tr>
+                            <td class="text-truncate" style="max-width: 150px;" title="${keyword.keyword_text || 'N/A'}">${keyword.keyword_text || 'N/A'}</td>
+                            <td><span class="badge bg-secondary">${keyword.match_type || 'N/A'}</span></td>
+                            <td class="text-end">${(keyword.bid_amt || 0).toLocaleString()}원</td>
+                            <td class="text-end">${(keyword.total_impressions || 0).toLocaleString()}</td>
+                            <td class="text-end">${(keyword.total_clicks || 0).toLocaleString()}</td>
+                            <td class="text-end">${(keyword.total_cost || 0).toLocaleString()}원</td>
+                            <td class="text-end">${((keyword.avg_ctr || 0) * 100).toFixed(2)}%</td>
+                            <td class="text-end">${(keyword.avg_cpc || 0).toLocaleString()}원</td>
+                            <td class="text-end">${(keyword.avg_position || 0).toFixed(1)}</td>
+                            <td class="text-end ${efficiencyClass}"><strong>${bidEfficiency.toFixed(1)}%</strong></td>
+                        </tr>
+                    `;
+                    keywordTableBody.innerHTML += row;
+                });
+
+                // DataTable 초기화
+                if ($.fn.DataTable) {
+                    $('#keywordPerformanceTable').DataTable({
+                        responsive: true,
+                        pageLength: 25,
+                        order: [[5, 'desc']], // 비용으로 정렬
+                        language: {
+                            url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/ko.json'
+                        }
+                    });
+                }
+            }
+        }
+
+        // 최적화 권장사항 표시
+        function displayOptimizationSuggestions() {
+            const container = document.getElementById('optimizationSuggestions');
+            if (!container) return;
+
+            const suggestions = {};
+            dashboardData.budgetOptimization.forEach(item => {
+                const suggestion = item.optimization_suggestion;
+                if (suggestion && suggestion !== 'N/A') {
+                    suggestions[suggestion] = (suggestions[suggestion] || 0) + 1;
+                }
+            });
+
+            let html = '<div class="row">';
+            Object.entries(suggestions).forEach(([suggestion, count]) => {
+                html += `
+                    <div class="col-md-4 mb-3">
+                        <div class="optimization-suggestion suggest-${getSuggestionClass(suggestion)}">
+                            <h6>${suggestion}</h6>
+                            <p class="mb-0">${count}개 캠페인</p>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            container.innerHTML = html;
+        }
+
+        // 헬퍼 함수들
+        function getComplexityColor(complexity) {
+            switch(complexity?.toLowerCase()) {
+                case 'high': return 'danger';
+                case 'medium': return 'warning';
+                case 'low': return 'success';
+                default: return 'secondary';
+            }
+        }
+
+        function getPriorityColor(priority) {
+            switch(priority?.toLowerCase()) {
+                case 'high': return 'danger';
+                case 'medium': return 'warning';
+                case 'low': return 'success';
+                default: return 'secondary';
+            }
+        }
+
+        function getSuggestionClass(suggestion) {
+            if (!suggestion) return 'well';
+            if (suggestion.includes('ACTIVATE')) return 'activate';
+            if (suggestion.includes('OPTIMIZE') || suggestion.includes('INCREASE')) return 'optimize';
+            return 'well';
+        }
+
+        // 페이지 로드 시 실행
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('페이지 로드 완료, 데이터 로딩 시작...');
+            
+            // Chart.js 로드 확인
+            if (typeof Chart === 'undefined') {
+                console.error('Chart.js가 로드되지 않았습니다.');
+                showError('Chart.js 라이브러리 로딩에 실패했습니다. 페이지를 새로고침해주세요.');
+                return;
+            }
+            
+            console.log('Chart.js 버전:', Chart.version);
+            loadDashboardData();
+            
+            // 주기적 업데이트 (5분마다)
+            setInterval(loadDashboardData, 5 * 60 * 1000);
+        });
+
+        // 탭 변경 시 차트 리사이즈
+        document.querySelectorAll('button[data-bs-toggle="tab"]').forEach(tab => {
+            tab.addEventListener('shown.bs.tab', function() {
+                // 차트 리사이즈 트리거
+                window.dispatchEvent(new Event('resize'));
+            });
+        });
+    </script>
+</body>
+</html>
